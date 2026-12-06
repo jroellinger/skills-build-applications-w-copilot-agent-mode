@@ -55,6 +55,14 @@ describe('OctoFit API contract', () => {
     const member = await User.create({ name: 'Mona', email: 'mona@example.com', fitnessGoal: 'endurance' });
     const invalid = await request(app).post('/api/teams').send({ mascot: 'Mona' });
     expect(invalid.status).toBe(400);
+    for (const body of [
+      { name: 'Octocats', mascot: '  ' },
+      { name: 'Octocats', mascot: 'Mona', members: ['not-an-id'] },
+      { name: 'Octocats', mascot: 'Mona', members: 'not-an-array' },
+    ]) {
+      expect((await request(app).post('/api/teams').send(body)).status).toBe(400);
+    }
+    expect(await Team.countDocuments()).toBe(0);
     const created = await request(app).post('/api/teams').send({ name: 'Octocats', mascot: 'Mona', members: [member._id.toString()] });
     expect(created.status).toBe(201);
     expect(created.body.team).toMatchObject({ name: 'Octocats', mascot: 'Mona' });
@@ -62,6 +70,11 @@ describe('OctoFit API contract', () => {
     expect(listed.body.teams).toHaveLength(1);
     expect(listed.body.teams[0]).toMatchObject({ name: 'Octocats', mascot: 'Mona' });
     expect(listed.body.teams[0].members.map((id: string) => id.toString())).toContain(member._id.toString());
+  });
+  it('creates teams with no members when members are omitted', async () => {
+    const response = await request(app).post('/api/teams').send({ name: 'Octocats', mascot: 'Mona' });
+    expect(response.status).toBe(201);
+    expect(response.body.team.members).toEqual([]);
   });
   it('orders leaderboard entries by total points', async () => {
     const mona = await createUserAndTeam('Mona', 'mona@example.com', 'Mona', 'Octocats');
