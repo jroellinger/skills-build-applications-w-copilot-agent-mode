@@ -1,17 +1,22 @@
 import { CapabilityCard } from './CapabilityCard.js';
+import { getJson } from '../api/client.js';
 
 type Workout = {
   title?: string;
   reason?: string;
 };
 
-export default function Workouts() {
+async function loadWorkoutSuggestions() {
   const userEmail = 'mona@example.com';
+  return getJson<{ suggestions: Workout[] }>(`/api/workouts/suggestions/${encodeURIComponent(userEmail)}`);
+}
+
+export default function Workouts() {
   return (
     <CapabilityCard
       title="Workout suggestions"
       description="Recommend workouts from activity patterns."
-      path={`/api/workouts/suggestions/${encodeURIComponent(userEmail)}`}
+      load={loadWorkoutSuggestions}
       emptyText="No workout suggestions yet."
       getItems={(payload) => {
         const data = payload as { suggestions?: unknown[] };

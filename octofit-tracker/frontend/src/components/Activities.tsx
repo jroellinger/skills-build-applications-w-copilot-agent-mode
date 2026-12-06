@@ -1,4 +1,5 @@
 import { CapabilityCard } from './CapabilityCard.js';
+import { getJson } from '../api/client.js';
 
 type Activity = {
   type?: string;
@@ -6,12 +7,16 @@ type Activity = {
   points?: number;
 };
 
+async function loadActivities() {
+  return getJson<{ activities: Activity[] }>('/api/activities');
+}
+
 export default function Activities() {
   return (
     <CapabilityCard
       title="Activities"
       description="Track student activity minutes and points."
-      path="/api/activities"
+      load={loadActivities}
       emptyText="No activities yet."
       getItems={(payload) => {
         const data = payload as { activities?: unknown[] };

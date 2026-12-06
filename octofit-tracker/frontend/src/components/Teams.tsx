@@ -1,4 +1,5 @@
 import { CapabilityCard } from './CapabilityCard.js';
+import { getJson } from '../api/client.js';
 
 type Team = {
   name?: string;
@@ -6,12 +7,16 @@ type Team = {
   members?: unknown[];
 };
 
+async function loadTeams() {
+  return getJson<{ teams: Team[] }>('/api/teams');
+}
+
 export default function Teams() {
   return (
     <CapabilityCard
       title="Teams"
       description="Manage teams and members."
-      path="/api/teams"
+      load={loadTeams}
       emptyText="No teams yet."
       getItems={(payload) => {
         const data = payload as { teams?: unknown[] };
