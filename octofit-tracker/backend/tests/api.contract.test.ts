@@ -91,6 +91,16 @@ describe('OctoFit API contract', () => {
       { teamName: 'Octocats', totalPoints: 25, rank: 2 },
     ]);
   });
+  it('includes teams without activities and returns an empty leaderboard when there are no teams', async () => {
+    const empty = await request(app).get('/api/leaderboard');
+    expect(empty.status).toBe(200);
+    expect(empty.body.leaderboard).toEqual([]);
+
+    await Team.create({ name: 'Octocats', mascot: 'Mona' });
+    const response = await request(app).get('/api/leaderboard');
+    expect(response.status).toBe(200);
+    expect(response.body.leaderboard).toEqual([{ teamName: 'Octocats', totalPoints: 0, rank: 1 }]);
+  });
   it('suggests workouts that match each user activity pattern', async () => {
     const mona = await createUserAndTeam('Mona', 'mona@example.com', 'Mona', 'Octocats');
     const hubot = await createUserAndTeam('Hubot', 'hubot@example.com', 'Hubot', 'Robocats');
@@ -115,5 +125,33 @@ describe('OctoFit API contract', () => {
     const unknownResponse = await request(app).get('/api/workouts/suggestions/nobody%40example.com');
     expect(unknownResponse.status).toBeGreaterThanOrEqual(400);
     expect(unknownResponse.status).toBeLessThan(500);
+  });
+  it('prioritizes the fitness goal and falls back to the latest activity when needed', async () => {
+    const { user, team } = await createUserAndTeam('Mona', 'mona@example.com', 'Mona');
+    await Activity.create([
+      { user: user._id, team: team._id, type: 'yoga', minutes: 20, points: 20, occurredAt: new Date('2026-01-01') },
+      { user: user._id, team: team._id, type: 'strength', minutes: 20, points: 20, occurredAt: new Date('2026-01-02') },
+    ]);
+    await Workout.create([
+      { title: 'Yoga', focus: 'yoga', minutes: 20, difficulty: 'easy' },
+      { title: 'Strength Circuit', focus: 'strength', minutes: 30, difficulty: 'moderate' },
+      { title: 'Intervals', focus: 'endurance', minutes: 30, difficulty: 'moderate' },
+    ]);
+
+    const goalResponse = await request(app).get('/api/workouts/suggestions/mona%40example.com');
+    expect(goalResponse.status).toBe(200);
+    expect(goalResponse.body.suggestions[0]).toMatchObject({ title: 'Intervals', reason: expect.stringMatching(/endurance/i) });
+
+    await Workout.deleteOne({ focus: 'endurance' });
+    const fallbackResponse = await request(app).get('/api/workouts/suggestions/mona%40example.com');
+    expect(fallbackResponse.status).toBe(200);
+    expect(fallbackResponse.body.suggestions[0]).toMatchObject({ title: 'Strength Circuit', reason: expect.stringMatching(/strength/i) });
+  });
+  it('returns no suggestions when neither the goal nor activity matches a workout', async () => {
+    await createUserAndTeam('Mona', 'mona@example.com', 'Mona');
+    await Workout.create({ title: 'Yoga', focus: 'yoga', minutes: 20, difficulty: 'easy' });
+    const response = await request(app).get('/api/workouts/suggestions/mona%40example.com');
+    expect(response.status).toBe(200);
+    expect(response.body.suggestions).toEqual([]);
   });
 });
